@@ -220,6 +220,9 @@
     <property name="readOnly">
      <bool>true</bool>
     </property>
+    <property name="centerOnScroll">
+     <bool>true</bool>
+    </property>
    </widget>
    <widget class="QListView" name="listView_2">
     <property name="geometry">

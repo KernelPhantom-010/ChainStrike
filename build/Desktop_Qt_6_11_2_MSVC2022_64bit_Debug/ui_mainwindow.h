@@ -109,6 +109,7 @@ public:
         plainTextEdit_2->setGeometry(QRect(310, 280, 431, 321));
         plainTextEdit_2->setFont(font2);
         plainTextEdit_2->setReadOnly(true);
+        plainTextEdit_2->setCenterOnScroll(true);
         listView_2 = new QListView(centralwidget);
         listView_2->setObjectName("listView_2");
         listView_2->setGeometry(QRect(170, 20, 131, 581));

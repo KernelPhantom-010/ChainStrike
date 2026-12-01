@@ -13,37 +13,66 @@
 #include <QStringListModel>
 #include <capstone/capstone.h>
 std::vector<QString> routesCreated;
+
 struct chainsList{
     uint64_t addressOfGadget;
-    char* instructionFirst;
-    char* instructionLast;
+    QString registerName;
+    QString fullInstruction;
 };
+
 std::vector<chainsList> chainsListAppend;
 QString log_beg = "[CNSE_LOG] ";
 void MainWindow::routeAdding(){
 
-    bool ok, ok2, illegalReg = false;
+    bool ok, ok2, ok3, illegalReg = false;
     QString enteredText = QInputDialog::getText(this, "Add a new Route", "Enter the Route-Name", QLineEdit::Normal, "", &ok);
+    if (!ok || enteredText.isEmpty()) return;
+
     QString whichRegister = QInputDialog::getText(this, "Add a new Route", "Enter the Register you want to change/view\nExample inputs: rax, rcx, rdx, rsi, rdi,\nr8-r11", QLineEdit::Normal, "", &ok2);
+    if (!ok2) return;
+
     std::vector<std::string> allowedRegisters = {"rax", "rcx", "rdx", "rsi", "rdi", "r8", "r9", "r10", "r11"};
+    std::string checkit = whichRegister.toStdString();
+    illegalReg = true;
     for (int initt = 0; initt < allowedRegisters.size(); initt++){
-        std::string checkit = whichRegister.toStdString();
-        if (checkit.compare(allowedRegisters[initt]) != 0){
-            illegalReg = true;
-        }else if (checkit.compare(allowedRegisters[initt]) == 0){
-            illegalReg = false;
+        if (checkit == allowedRegisters[initt]){ illegalReg = false; break; }
+    }
+    if (illegalReg){
+        ui->plainTextEdit->appendPlainText(log_beg + "Illegal register entered. Aborting..");
+        return;
+    }
+
+
+    const chainsList* found = nullptr;
+    for (const auto& g : chainsListAppend){
+        if (QString::compare(g.registerName, whichRegister, Qt::CaseInsensitive) == 0){
+            found = &g;
             break;
         }
     }
-    if (illegalReg == true){            ui->plainTextEdit->appendPlainText("[CNSE_LOG] Illegal register entered. Aborting..");
-        return;}
 
-    if (ok == true && !enteredText.isEmpty()){
-        ui->plainTextEdit->appendPlainText("[CNSE_LOG] New Route ['" + enteredText + "'] added.");
-        ui->plainTextEdit->appendPlainText("[CNSE_LOG] Searching for register:" + whichRegister + " in binary..");
-        routesCreated.push_back(enteredText);
+    if (!found){
+        ui->plainTextEdit->appendPlainText(log_beg + "No gadget found for register " + whichRegister + ".");
+        return;
     }
 
+    QString targetValue = QInputDialog::getText(this, "Add a new Route", "Enter the value " + whichRegister + " should hold (e.g. 0x3c)", QLineEdit::Normal, "", &ok3);
+    if (!ok3 || targetValue.isEmpty()) return;
+
+    QString routeEntry = enteredText + ":  " + whichRegister + " = " + targetValue +
+                         "  via 0x" + QString::number(found->addressOfGadget, 16);
+
+    routesCreated.push_back(routeEntry);
+
+    ui->plainTextEdit->appendPlainText(log_beg + "New Route ['" + enteredText + "'] added. " + whichRegister + " -> " + targetValue);
+
+    QStringList routeDisplay;
+    for (const auto& r : routesCreated)
+        routeDisplay.append(r);
+
+    auto *routeModel = new QStringListModel(this);
+    routeModel->setStringList(routeDisplay);
+    ui->listView_2->setModel(routeModel);
 }
 
 
@@ -108,55 +137,49 @@ void MainWindow::binaryLoading(){
     ui->listView_3->setModel(model_chains);
     model_chains->setStringList(QStringList());
     bool raxEntered = false;
-    bool validd = false;
-    QString chosenRegister = QInputDialog::getText(this, "", "Enter the register you're searching for", QLineEdit::Normal, "", &raxEntered);
-    std::vector<std::string> allowedRegisters = {"rax", "rcx", "rdx", "rsi", "rdi", "r8", "r9", "r10", "r11"};
-    for (int j = 0 ; j < allowedRegisters.size(); j++){
-        if (chosenRegister == allowedRegisters[j]){validd = true; break;}
-    }
+    bool validd = true;
+
     if (validd){
+        chainsListAppend.clear();
         for (int i = 0; i < ntHeader->FileHeader.NumberOfSections; ++i, section++){
             if (strcmp(reinterpret_cast<const char*>(section->Name), ".text") == 0){
                 const uint8_t* code = reinterpret_cast<const uint8_t*>(fileContent.data() + section->PointerToRawData);
                 size_t codeSize = section->SizeOfRawData;
                 size_t count = cs_disasm(disasHandle, code, codeSize, ntHeader->OptionalHeader.ImageBase + section->VirtualAddress, 0, &ins);
                 if (count > 0){
-                    size_t j;
                     ui->plainTextEdit->appendPlainText(log_beg + "Successfully read bytes! Printing in hex..");
                 }else{
                     ui->plainTextEdit->appendPlainText(log_beg + "Error -> failed to disassemble given code!");
                     cs_close(&disasHandle);
                     return;
                 }
-                QStringList gadgets;
                 QStringList items;
 
                 for (size_t j = 0; j < count; j++)
                 {
-
                     items.append(QString::asprintf(
                         "0x%" PRIx64 ":\t%s\t\t%s",
                         ins[j].address, ins[j].mnemonic, ins[j].op_str));
 
                     bool currentIsRet = QString::compare(ins[j].mnemonic, "ret", Qt::CaseInsensitive) == 0;
 
-                    if (currentIsRet)
+                    if (currentIsRet && j > 0 && QString::compare(ins[j - 1].mnemonic, "pop", Qt::CaseInsensitive) == 0)
                     {
-
-                        if (j > 0 && QString::compare(ins[j - 1].mnemonic, "pop", Qt::CaseInsensitive) == 0)
-                        {
-                            if (QString::compare(ins[j-1].op_str, chosenRegister, Qt::CaseInsensitive) == 0){
-                                gadgets.append(QString::asprintf(
-                                    "0x%" PRIx64 ":\t%s %s ; %s",
-                                    ins[j - 1].address,
-                                    ins[j - 1].mnemonic, ins[j - 1].op_str,
-                                    ins[j].mnemonic));
-                            }
-                        }
+                        chainsList entry;
+                        entry.addressOfGadget = ins[j - 1].address;
+                        entry.registerName = QString(ins[j - 1].op_str).trimmed();
+                        entry.fullInstruction = QString::asprintf(
+                            "0x%" PRIx64 ":\t%s %s ; %s",
+                            ins[j - 1].address, ins[j - 1].mnemonic, ins[j - 1].op_str, ins[j].mnemonic);
+                        chainsListAppend.push_back(entry);
                     }
                 }
-                model_chains->setStringList(gadgets);
                 model->setStringList(items);
+
+                QStringList allGadgetsDisplay;
+                for (const auto& g : chainsListAppend)
+                    allGadgetsDisplay.append(g.fullInstruction);
+                model_chains->setStringList(allGadgetsDisplay);
             }
         }
     }else{
@@ -197,13 +220,13 @@ MainWindow::MainWindow(QWidget *parent)
     sidebarLayout->addWidget(ui->pushButton_3);
     sidebarLayout->addStretch(1);
 
-
+    ui->plainTextEdit_2->setPlainText("import struct\nimport subprocess\n\ndef p64(x):\n    return struct.pack('<Q', x)\n\n\n");
     ui->listView->setStyleSheet(
         "QListView {"
-        "   background-color: white;"
+        "   background-color: black;"
         "   border-radius: 10px;"
         "   padding: 6px;"
-        "   color: black;"
+        "   color: white;"
         "}"
         "QListView::item:selected {"
         "   background-color: #252a40;"
@@ -213,6 +236,38 @@ MainWindow::MainWindow(QWidget *parent)
         "   background-color: #e0e4f0;"
         "}"
         );
+    ui->listView_3->setStyleSheet(
+        "QListView {"
+        "   background-color: black;"
+        "   border-radius: 10px;"
+        "   padding: 6px;"
+        "   color: white;"
+        "}"
+        "QListView::item:selected {"
+        "   background-color: #252a40;"
+        "   color: white;"
+        "}"
+        "QListView::item:hover {"
+        "   background-color: #e0e4f0;"
+        "}"
+        );
+    ui->listView_2->setStyleSheet(
+        "QListView {"
+        "   background-color: black;"
+        "   border-radius: 10px;"
+        "   padding: 6px;"
+        "   color: white;"
+        "}"
+        "QListView::item:selected {"
+        "   background-color: #252a40;"
+        "   color: white;"
+        "}"
+        "QListView::item:hover {"
+        "   background-color: #e0e4f0;"
+        "}"
+        );
+    ui->plainTextEdit_2->setStyleSheet("background: black");
+
     for (QListView* lv : {ui->listView, ui->listView_2, ui->listView_3}) {
         lv->setFrameShape(QFrame::NoFrame);
         lv->setAttribute(Qt::WA_StyledBackground, true);
