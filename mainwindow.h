@@ -3,6 +3,7 @@
 #include <QModelIndexList>
 #include <QMainWindow>
 #include <QFileDialog>
+#include <QStringListModel>
 QT_BEGIN_NAMESPACE
 namespace Ui {
 class MainWindow;
@@ -24,5 +25,9 @@ private slots:
 private:
     Ui::MainWindow *ui;
     QDialog* routeAddingDialog;
+    void showRouteMenu(const QPoint &pos);
+
+    QStringList routesCreated;
+    QStringListModel *routeModel;
 };
 #endif // MAINWINDOW_H

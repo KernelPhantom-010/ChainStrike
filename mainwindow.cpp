@@ -12,8 +12,6 @@
 #include <QListView>
 #include <QStringListModel>
 #include <capstone/capstone.h>
-std::vector<QString> routesCreated;
-
 struct chainsList{
     uint64_t addressOfGadget;
     QString registerName;
@@ -22,77 +20,95 @@ struct chainsList{
 
 std::vector<chainsList> chainsListAppend;
 QString log_beg = "[CNSE_LOG] ";
-void MainWindow::routeAdding(){
 
-    bool ok, ok2, ok3, illegalReg = false;
-    QString enteredText = QInputDialog::getText(this, "Add a new Route", "Enter the Route-Name", QLineEdit::Normal, "", &ok);
-    if (!ok || enteredText.isEmpty()) return;
 
-    QString whichRegister = QInputDialog::getText(this, "Add a new Route", "Enter the Register you want to change/view\nExample inputs: rax, rcx, rdx, rsi, rdi,\nr8-r11", QLineEdit::Normal, "", &ok2);
-    if (!ok2) return;
 
-    std::vector<std::string> allowedRegisters = {"rax", "rcx", "rdx", "rsi", "rdi", "r8", "r9", "r10", "r11"};
-    std::string checkit = whichRegister.toStdString();
-    illegalReg = true;
-    for (int initt = 0; initt < allowedRegisters.size(); initt++){
-        if (checkit == allowedRegisters[initt]){ illegalReg = false; break; }
-    }
-    if (illegalReg){
-        ui->plainTextEdit->appendPlainText(log_beg + "Illegal register entered. Aborting..");
+void MainWindow::routeAdding()
+{
+ //. Not used.
+}
+
+
+
+
+
+void MainWindow::showRouteMenu(const QPoint &pos)
+{
+    QModelIndex index = ui->listView_3->indexAt(pos);
+    if (!index.isValid()) return;
+
+    QMenu menu;
+    QAction *action = menu.addAction("Add to Route");
+
+    if (menu.exec(ui->listView_3->viewport()->mapToGlobal(pos)) != action)
         return;
-    }
 
+    bool ok;
+    QString routeName = QInputDialog::getText(
+        this, "Add Route", "Route name", QLineEdit::Normal, "", &ok);
 
-    const chainsList* found = nullptr;
-    for (const auto& g : chainsListAppend){
-        if (QString::compare(g.registerName, whichRegister, Qt::CaseInsensitive) == 0){
-            found = &g;
+    if (!ok) return;
+
+    QString value = QInputDialog::getText(
+        this, "Add Route", "Register value", QLineEdit::Normal, "", &ok);
+
+    if (!ok) return;
+
+    QString text = index.data().toString();
+
+    QStringList registers = {
+        "rax", "rbx", "rcx", "rdx",
+        "rsi", "rdi", "rbp", "rsp",
+        "r8", "r9", "r10", "r11",
+        "r12", "r13", "r14", "r15"
+    };
+
+    QString reg;
+
+    for (const QString &r : registers) {
+        if (text.contains(r, Qt::CaseInsensitive)) {
+            reg = r;
             break;
         }
     }
 
-    if (!found){
-        ui->plainTextEdit->appendPlainText(log_beg + "No gadget found for register " + whichRegister + ".");
+    if (reg.isEmpty()){
+        qDebug() << "Kein Register gefunden:" << text;
         return;
     }
 
-    QString targetValue = QInputDialog::getText(this, "Add a new Route", "Enter the value " + whichRegister + " should hold (e.g. 0x3c)", QLineEdit::Normal, "", &ok3);
-    if (!ok3 || targetValue.isEmpty()) return;
 
-    QString routeEntry = enteredText + ":  " + whichRegister + " = " + targetValue +
-                         "  via 0x" + QString::number(found->addressOfGadget, 16);
+    QString routeEntry = routeName + ": " + reg + " = " + value;
 
-    routesCreated.push_back(routeEntry);
+    routesCreated.append(routeEntry);
 
-    ui->plainTextEdit->appendPlainText(log_beg + "New Route ['" + enteredText + "'] added. " + whichRegister + " -> " + targetValue);
+    routeModel->setStringList(routesCreated);
 
-    QStringList routeDisplay;
-    for (const auto& r : routesCreated)
-        routeDisplay.append(r);
-
-    auto *routeModel = new QStringListModel(this);
-    routeModel->setStringList(routeDisplay);
-    ui->listView_2->setModel(routeModel);
+    qDebug() << "Routes:" << routesCreated;
+    qDebug() << "Model rows:" << routeModel->rowCount();
+    ui->plainTextEdit->appendPlainText(
+        log_beg + "Route added: " + routeName + " " + reg + " -> " + value);
 }
 
 
-void MainWindow::binaryLoading(){
 
+
+
+void MainWindow::binaryLoading(){
     QString fileName = QFileDialog::getOpenFileName(nullptr, "Select Binary to analyze", QDir::currentPath(), "All Files(*);; Executable Files (*.exe)");
     if (!fileName.isEmpty()){
         ui->plainTextEdit->appendPlainText(log_beg + "File provided for analysis -> ['" + fileName + "']..");
+        QString wizardWords = ui->plainTextEdit_2->toPlainText();
+        wizardWords.replace("PathHere", fileName);
+        ui->plainTextEdit_2->setPlainText(wizardWords);
     }else{
         ui->plainTextEdit->appendPlainText(log_beg + "Something went wrong while trying to load the file..");
         return;
     }
 
-    //hier mit Capstone arbeiten und disassembly code zeile für zeile in 'listView' eintragen.
-
     csh disasHandle;
     cs_insn * ins;
     size_t count = 0;
-
-    //open the file in binary mode
 
     std::ifstream fileStreamm(fileName.toStdString().c_str(), std::ios::in | std::ios::binary);
     if (!fileStreamm){ui->plainTextEdit->appendPlainText(log_beg + "Couldn't open the file properly."); return;}
@@ -190,9 +206,9 @@ void MainWindow::binaryLoading(){
 
     cs_free(ins, count);
     cs_close(&disasHandle);
-
-    //hier mit 'Chains-Found' window weiter machen
 }
+
+
 
 
 
@@ -201,6 +217,14 @@ MainWindow::MainWindow(QWidget *parent)
     , ui(new Ui::MainWindow)
 {
     ui->setupUi(this);
+    setWindowIcon(QIcon(":/logo.ico"));
+    //morgen oder wann auch immer hier..
+    //1. -> Nach dem man eine Route durch Rechts-Klick hinzugefügt hat, soll im Exploit-Window es in dem format: magicalPackage+=p64(GadgetAddressHere) hinzugefügt werden. außerdem payload += p64(ValueHere) (WICHTIG FÜRS ANFANGEN AN MEIN SPÄTERES ICH: Nutze die Infos aus der selecten listView_3!)
+    //2. -> in "Chains found" rechts klick implementieren Namens "Jump in Disassembly.." der im Disassembly window zu genau der stelle springt
+    //3. -> limit founded chains-button implementieren
+    //4. -> außerdem den reset-button zum funktionieren bringen..
+    //5. -> ..und machen das man in listView_2 (Route-Liste) dinge verschieben kann nach oben oder unten bzw löschen kann
+
 
 
     ui->widget->setStyleSheet("background: black; border-radius: 10px;");
@@ -220,7 +244,7 @@ MainWindow::MainWindow(QWidget *parent)
     sidebarLayout->addWidget(ui->pushButton_3);
     sidebarLayout->addStretch(1);
 
-    ui->plainTextEdit_2->setPlainText("import struct\nimport subprocess\n\ndef p64(x):\n    return struct.pack('<Q', x)\n\n\n");
+    ui->plainTextEdit_2->setPlainText("import struct\nimport subprocess\n\ndef p64(x):\n    return struct.pack('<Q', x)\n\n p = subprocess.Popen(['PathHere'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)\n\noffset=0\n\nmagicalPackage=b'A'*offset\n");
     ui->listView->setStyleSheet(
         "QListView {"
         "   background-color: black;"
@@ -266,8 +290,12 @@ MainWindow::MainWindow(QWidget *parent)
         "   background-color: #e0e4f0;"
         "}"
         );
-    ui->plainTextEdit_2->setStyleSheet("background: black");
-
+    ui->plainTextEdit_2->setStyleSheet("color: red; background: black");
+    connect(ui->listView_3, &QListView::customContextMenuRequested,
+            this, &MainWindow::showRouteMenu);
+    routeModel = new QStringListModel(this);
+    ui->listView_2->setModel(routeModel);
+    ui->listView_3->setContextMenuPolicy(Qt::CustomContextMenu);
     for (QListView* lv : {ui->listView, ui->listView_2, ui->listView_3}) {
         lv->setFrameShape(QFrame::NoFrame);
         lv->setAttribute(Qt::WA_StyledBackground, true);
@@ -335,6 +363,9 @@ MainWindow::MainWindow(QWidget *parent)
     connect(ui->pushButton, &QPushButton::clicked, this, &MainWindow::binaryLoading);
 
 }
+
+
+
 
 MainWindow::~MainWindow()
 {
