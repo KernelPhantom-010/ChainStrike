@@ -26,7 +26,7 @@ private:
     Ui::MainWindow *ui;
     QDialog* routeAddingDialog;
     void showRouteMenu(const QPoint &pos);
-
+    void showDelete(const QPoint &pos);
     QStringList routesCreated;
     QStringListModel *routeModel;
 };

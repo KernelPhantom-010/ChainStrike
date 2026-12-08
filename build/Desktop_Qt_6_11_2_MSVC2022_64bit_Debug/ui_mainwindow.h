@@ -65,8 +65,12 @@ public:
         pushButton->setFont(font);
         pushButton_2 = new QPushButton(widget);
         pushButton_2->setObjectName("pushButton_2");
-        pushButton_2->setGeometry(QRect(20, 90, 131, 24));
-        pushButton_2->setFont(font);
+        pushButton_2->setGeometry(QRect(10, 90, 151, 24));
+        QFont font1;
+        font1.setFamilies({QString::fromUtf8("Consolas")});
+        font1.setPointSize(8);
+        font1.setBold(true);
+        pushButton_2->setFont(font1);
         pushButton_3 = new QPushButton(widget);
         pushButton_3->setObjectName("pushButton_3");
         pushButton_3->setGeometry(QRect(20, 130, 131, 24));
@@ -74,10 +78,6 @@ public:
         pushButton_4 = new QPushButton(widget);
         pushButton_4->setObjectName("pushButton_4");
         pushButton_4->setGeometry(QRect(20, 160, 101, 16));
-        QFont font1;
-        font1.setFamilies({QString::fromUtf8("Consolas")});
-        font1.setPointSize(8);
-        font1.setBold(true);
         pushButton_4->setFont(font1);
         pushButton_5 = new QPushButton(widget);
         pushButton_5->setObjectName("pushButton_5");
@@ -85,7 +85,7 @@ public:
         pushButton_5->setFont(font1);
         label_6 = new QLabel(widget);
         label_6->setObjectName("label_6");
-        label_6->setGeometry(QRect(30, 190, 21, 41));
+        label_6->setGeometry(QRect(30, 200, 21, 31));
         QFont font2;
         font2.setPointSize(22);
         label_6->setFont(font2);
@@ -165,9 +165,9 @@ public:
     {
         MainWindow->setWindowTitle(QCoreApplication::translate("MainWindow", "ChainStrike Public Release", nullptr));
         pushButton->setText(QCoreApplication::translate("MainWindow", "Choose Binary", nullptr));
-        pushButton_2->setText(QCoreApplication::translate("MainWindow", "(Future Feature)", nullptr));
+        pushButton_2->setText(QCoreApplication::translate("MainWindow", "Generate Cyclic Pattern", nullptr));
         pushButton_3->setText(QCoreApplication::translate("MainWindow", "Try Exploit", nullptr));
-        pushButton_4->setText(QCoreApplication::translate("MainWindow", "Set Offset", nullptr));
+        pushButton_4->setText(QCoreApplication::translate("MainWindow", "Find Offset", nullptr));
         pushButton_5->setText(QCoreApplication::translate("MainWindow", "Limit founded-chains", nullptr));
         label_6->setText(QCoreApplication::translate("MainWindow", "\342\206\263", nullptr));
         pushButton_6->setText(QCoreApplication::translate("MainWindow", "Reset limitation", nullptr));

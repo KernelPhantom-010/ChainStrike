@@ -12,26 +12,64 @@
 #include <QListView>
 #include <QStringListModel>
 #include <capstone/capstone.h>
+#include <QRandomGenerator>
+
 struct chainsList{
     uint64_t addressOfGadget;
     QString registerName;
     QString fullInstruction;
+    uint64_t rva;
 };
 
 std::vector<chainsList> chainsListAppend;
 QString log_beg = "[CNSE_LOG] ";
 
+QString GetRandomString(int length)
+{
+    const QString possibleCharacters("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789");
+    const int randomStringLength = length; // assuming you want random strings of 12 characters
+
+    QString randomString;
+    for(int i=0; i<randomStringLength; ++i)
+    {
+        int index = QRandomGenerator::global()->bounded(possibleCharacters.length());
+        QChar nextChar = possibleCharacters.at(index);
+        randomString.append(nextChar);
+    }
+    return randomString;
+}
 
 
 void MainWindow::routeAdding()
 {
- //. Not used.
+    //not for route adding, but for Pattern Creation!
+
+    bool ok;
+    int payloadLength = QInputDialog::getInt(this, tr("Pattern-Length"), tr("Length:"), 0, 1, 2147483647, 1, &ok);
+    QString rndmpattern = GetRandomString(payloadLength);
+    ui->plainTextEdit->appendPlainText(log_beg + "\n\nCYCLIC PATTERN OF LENGTH " + QString::number(payloadLength) + ":\n" + rndmpattern + "\n[END]\n");
 }
 
 
 
 
+void MainWindow::showDelete(const QPoint &pos){
+    QModelIndex index = ui->listView_2->indexAt(pos);
+    if (!index.isValid()) return;
+    QMenu menu;
+    QAction* action = menu.addAction("Delete Route");
 
+    if (menu.exec(ui->listView_2->viewport()->mapToGlobal(pos)) != action)
+        return;
+
+    int row = index.row();
+
+    routesCreated.removeAt(row);
+
+    routeModel->setStringList(routesCreated);
+    ui->plainTextEdit->appendPlainText(log_beg + "Route deleted");
+
+}
 void MainWindow::showRouteMenu(const QPoint &pos)
 {
     QModelIndex index = ui->listView_3->indexAt(pos);
@@ -56,6 +94,14 @@ void MainWindow::showRouteMenu(const QPoint &pos)
 
     QString text = index.data().toString();
 
+    QRegularExpression regex("0x[0-9A-Fa-f]+");
+    QRegularExpressionMatch match = regex.match(text);
+
+    if (match.hasMatch()){
+        QString addressCaptured = match.captured();
+        ui->plainTextEdit_2->appendPlainText("\nmagicalPackage+=p64(" +addressCaptured + ")");
+    }
+
     QStringList registers = {
         "rax", "rbx", "rcx", "rdx",
         "rsi", "rdi", "rbp", "rsp",
@@ -73,7 +119,7 @@ void MainWindow::showRouteMenu(const QPoint &pos)
     }
 
     if (reg.isEmpty()){
-        qDebug() << "Kein Register gefunden:" << text;
+        qDebug() << "No Register found:" << text;
         return;
     }
 
@@ -188,6 +234,8 @@ void MainWindow::binaryLoading(){
                             "0x%" PRIx64 ":\t%s %s ; %s",
                             ins[j - 1].address, ins[j - 1].mnemonic, ins[j - 1].op_str, ins[j].mnemonic);
                         chainsListAppend.push_back(entry);
+                        entry.rva = ins[j - 1].address
+                                    - ntHeader->OptionalHeader.ImageBase;
                     }
                 }
                 model->setStringList(items);
@@ -224,7 +272,7 @@ MainWindow::MainWindow(QWidget *parent)
     //3. -> limit founded chains-button implementieren
     //4. -> außerdem den reset-button zum funktionieren bringen..
     //5. -> ..und machen das man in listView_2 (Route-Liste) dinge verschieben kann nach oben oder unten bzw löschen kann
-
+    //6. -> Problem falls Claude das liest: Ab bspw 200mb reagiert die UI nicht mehr, außerdem die frage ob aktueller Ansatz so gut ist, oder ob Live Payload writing sinnvoller ist.Sprich, während das Binary am Laufen ist.
 
 
     ui->widget->setStyleSheet("background: black; border-radius: 10px;");
@@ -293,6 +341,7 @@ MainWindow::MainWindow(QWidget *parent)
     ui->plainTextEdit_2->setStyleSheet("color: red; background: black");
     connect(ui->listView_3, &QListView::customContextMenuRequested,
             this, &MainWindow::showRouteMenu);
+    connect(ui->listView_2, &QListView::customContextMenuRequested, this, &MainWindow::showDelete);
     routeModel = new QStringListModel(this);
     ui->listView_2->setModel(routeModel);
     ui->listView_3->setContextMenuPolicy(Qt::CustomContextMenu);

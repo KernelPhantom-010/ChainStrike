@@ -44,19 +44,21 @@
     <widget class="QPushButton" name="pushButton_2">
      <property name="geometry">
       <rect>
-       <x>20</x>
+       <x>10</x>
        <y>90</y>
-       <width>131</width>
+       <width>151</width>
        <height>24</height>
       </rect>
      </property>
      <property name="font">
       <font>
-       <family>Fixedsys</family>
+       <family>Consolas</family>
+       <pointsize>8</pointsize>
+       <bold>true</bold>
       </font>
      </property>
      <property name="text">
-      <string>(Future Feature)</string>
+      <string>Generate Cyclic Pattern</string>
      </property>
     </widget>
     <widget class="QPushButton" name="pushButton_3">
@@ -94,7 +96,7 @@
       </font>
      </property>
      <property name="text">
-      <string>Set Offset</string>
+      <string>Find Offset</string>
      </property>
     </widget>
     <widget class="QPushButton" name="pushButton_5">
