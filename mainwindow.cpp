@@ -272,7 +272,7 @@ MainWindow::MainWindow(QWidget *parent)
     //3. -> limit founded chains-button implementieren
     //4. -> außerdem den reset-button zum funktionieren bringen..
     //5. -> ..und machen das man in listView_2 (Route-Liste) dinge verschieben kann nach oben oder unten bzw löschen kann
-    //6. -> Problem falls Claude das liest: Ab bspw 200mb reagiert die UI nicht mehr, außerdem die frage ob aktueller Ansatz so gut ist, oder ob Live Payload writing sinnvoller ist.Sprich, während das Binary am Laufen ist.
+    //6. -> fix für: ab bspw 200mb reagiert die UI nicht mehr, außerdem die frage ob aktueller Ansatz so gut ist, oder ob Live Payload writing sinnvoller ist.Sprich, während das Binary am Laufen ist.
 
 
     ui->widget->setStyleSheet("background: black; border-radius: 10px;");
