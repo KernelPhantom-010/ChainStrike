@@ -13,7 +13,7 @@ SOURCES += \
     LIBS += -L$$PWD/capstone/build/Release -lcapstone
 HEADERS += \
     mainwindow.h
-
+QT += core gui concurrent
 FORMS += \
     mainwindow.ui
 
